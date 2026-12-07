@@ -1,0 +1,27 @@
+{
+  "name": "step_decay",
+  "base_config": "../train.json",
+  "output_root": "../../outputs/experiments/step_decay",
+  "targets": [
+    "../targets/ADRB2.json",
+    "../targets/ESR_antago.json",
+    "../targets/FEN1.json",
+    "../targets/ALDH1.json",
+    "../targets/ESR_ago.json"
+  ],
+  "seeds": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "grid": {
+    "reward.step_decay": [
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      1
+    ]
+  }
+}

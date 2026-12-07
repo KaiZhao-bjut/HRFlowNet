@@ -1,0 +1,11 @@
+{
+  "data_root": "../outputs/dataset",
+  "run_dir": "../outputs/runs/ADRB2_docking_only",
+  "target": "targets/ADRB2.json",
+  "reward": {
+    "objectives": ["docking"],
+    "monitor_metrics": ["qed"],
+    "step_decay": 0.6
+  },
+  "conditions": {"weights": [1.0]}
+}

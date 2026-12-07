@@ -1,0 +1,19 @@
+{
+  "input": "../assets/building_blocks.sdf",
+  "templates": "../assets/reaction_templates.txt",
+  "output": "../outputs/dataset",
+  "smiles_column": "SMILES",
+  "id_column": "mol_id",
+  "limit": null,
+  "seed": 42,
+  "workers": 4,
+  "max_cluster_size": 1500,
+  "kmeans_sample": null,
+  "kmeans_iterations": 10,
+  "cluster_threads": 1,
+  "cluster_representation": "mean",
+  "keep_work": false,
+  "deduplicate_smiles": false,
+  "allow_disconnected": true,
+  "cluster_method": "bisecting_kmeans"
+}

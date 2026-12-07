@@ -1,0 +1,98 @@
+"""Deterministic score -> TB target; length decay remains inside beta."""
+from dataclasses import dataclass, asdict
+import math
+import torch
+from molgen.models.conditioning import ConditionBatch
+from molgen.scoring.raw import RawScoreBatch
+
+
+@dataclass(frozen=True)
+class RewardConfig:
+    mode: str = "qed"
+    scale: float = 1.0
+    step_decay: float = 1.0
+    failure_log_reward: float = -100.0
+    docking_scale: float = 0.1
+    qed_scale: float = 1.0
+
+    def __post_init__(self):
+        if self.mode not in {"qed", "sbdd"}:
+            raise ValueError("Unknown reward mode")
+        for name in ("scale", "docking_scale", "qed_scale"):
+            if not math.isfinite(getattr(self, name)) or getattr(self, name) <= 0:
+                raise ValueError(f"{name} must be finite and positive")
+        if not 0 < self.step_decay <= 1:
+            raise ValueError("step_decay must be in (0,1]")
+        if not math.isfinite(self.failure_log_reward) or self.failure_log_reward >= 0:
+            raise ValueError("failure_log_reward must be finite and negative")
+
+    @property
+    def objective_names(self):
+        return ("docking", "qed") if self.mode == "sbdd" else ("qed",)
+
+    def to_dict(self):
+        return dict(**asdict(self), length_formula="beta * log(scale * weighted_properties * step_decay**k)")
+
+
+@dataclass
+class RewardBatch:
+    values: torch.Tensor
+    failed_mask: torch.Tensor
+    log_targets: torch.Tensor
+    records: list
+    condition_input: torch.Tensor
+    partition_input: torch.Tensor
+    batch_id: str | None
+
+
+class RewardTransform:
+    def __init__(self, config=None, *, device="cpu"):
+        self.config = config or RewardConfig()
+        self.device = torch.device(device)
+        if self.device.type == "cuda" and self.device.index is None:
+            self.device = torch.device("cuda", torch.cuda.current_device())
+
+    def __call__(self, raw, reaction_counts, conditions):
+        if not isinstance(raw, RawScoreBatch) or not isinstance(conditions, ConditionBatch):
+            raise TypeError("Expected RawScoreBatch and ConditionBatch")
+        if raw.objective_names != self.config.objective_names:
+            raise ValueError("Objective order mismatch")
+        counts = reaction_counts.detach().cpu().tolist()
+        size, width = len(raw.records), len(raw.objective_names)
+        if len(counts) != size or any(type(k) is not int or k < 0 for k in counts):
+            raise ValueError("Reaction counts mismatch")
+        if conditions.weights.shape != (size, width) or conditions.weights.device != self.device:
+            raise ValueError("Conditions shape/device mismatch")
+        records = []
+        for index, (source, count) in enumerate(zip(raw.records, counts)):
+            if source["sample_index"] != index:
+                raise ValueError("Raw score sample order mismatch")
+            row = dict(source, reaction_count=count, reward=[0.0]*width)
+            if row["status"] == "scored":
+                qed = row["qed"]
+                if qed is None or not math.isfinite(qed) or not 0 <= qed <= 1:
+                    raise ValueError("Invalid raw QED")
+                properties = [qed*self.config.qed_scale]
+                if self.config.mode == "sbdd":
+                    dock = row["docking"]
+                    if dock is None or not math.isfinite(dock) or dock >= 0:
+                        row.update(status="docking_failed", error="nonnegative_or_missing_docking_score")
+                    else:
+                        properties.insert(0, -dock*self.config.docking_scale)
+                if row["status"] == "scored":
+                    multiplier = self.config.scale*self.config.step_decay**count
+                    row["reward"] = [value*multiplier for value in properties]
+            records.append(row)
+        values = torch.tensor([r["reward"] for r in records], dtype=torch.float32, device=self.device).reshape(size, width)
+        failed = torch.tensor([r["status"] != "scored" for r in records], dtype=torch.bool, device=self.device)
+        if not torch.isfinite(values).all():
+            raise FloatingPointError("Nonfinite reward")
+        scalar = (values*conditions.weights).sum(-1)
+        targets = (conditions.beta*scalar.clamp(min=1e-20).log()).clamp(min=self.config.failure_log_reward)
+        targets = targets.masked_fill(failed, self.config.failure_log_reward)
+        if not torch.isfinite(targets).all():
+            raise FloatingPointError("Nonfinite TB targets")
+        for row, target in zip(records, targets.detach().cpu().tolist()):
+            row["log_target"] = target
+        return RewardBatch(values, failed, targets, records, conditions.policy_input,
+                           conditions.partition_input, raw.batch_id)

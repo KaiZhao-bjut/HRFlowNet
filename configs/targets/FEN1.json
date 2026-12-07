@@ -1,0 +1,16 @@
+{
+  "name": "FEN1",
+  "docking": {
+    "receptor": "../../assets/targets/FEN1/protein.pdb",
+    "reference_ligand": "../../assets/targets/FEN1/ligand.mol2",
+    "score_property": "docking_score",
+    "box_size": [
+      22.5,
+      22.5,
+      22.5
+    ],
+    "search_mode": "balance",
+    "seed": 1,
+    "backend": "pipeline"
+  }
+}

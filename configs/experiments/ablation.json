@@ -1,0 +1,39 @@
+{
+  "name": "ADRB2_ablation",
+  "base_config": "../train.json",
+  "output_root": "../../outputs/experiments/ablation",
+  "seeds": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "variants": [
+    {
+      "name": "baseline",
+      "overrides": {}
+    },
+    {
+      "name": "no_ema",
+      "overrides": {
+        "model": {
+          "sampling_tau": 0
+        }
+      }
+    },
+    {
+      "name": "no_exploration",
+      "overrides": {
+        "sampling": {
+          "enabled": false,
+          "cluster_eps_exploit": 0,
+          "rxn_eps_exploit": 0,
+          "mol_eps_exploit": 0
+        }
+      }
+    }
+  ],
+  "targets": [
+    "../targets/ADRB2.json"
+  ]
+}

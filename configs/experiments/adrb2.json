@@ -1,0 +1,14 @@
+{
+  "name": "ADRB2_seeds",
+  "base_config": "../train.json",
+  "output_root": "../../outputs/experiments/ADRB2",
+  "targets": [
+    "../targets/ADRB2.json"
+  ],
+  "seeds": [
+    1,
+    2,
+    3,
+    4
+  ]
+}

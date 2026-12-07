@@ -1,0 +1,15 @@
+{
+  "data_root": "../outputs/dataset",
+  "run_dir": "../outputs/runs/ADRB2_three_objectives",
+  "target": "targets/ADRB2.json",
+  "reward": {
+    "objectives": [
+      "docking",
+      "qed",
+      {"name": "logp", "transform": {"kind": "gaussian", "center": 2.0, "width": 1.0}}
+    ],
+    "monitor_metrics": ["mw"],
+    "step_decay": 0.6
+  },
+  "conditions": {"weights": [0.4, 0.4, 0.2]}
+}

@@ -1,0 +1,16 @@
+{
+  "name": "ESR_antago",
+  "docking": {
+    "receptor": "../../assets/targets/ESR_antago/protein.pdb",
+    "reference_ligand": "../../assets/targets/ESR_antago/ligand.mol2",
+    "score_property": "docking_score",
+    "box_size": [
+      22.5,
+      22.5,
+      22.5
+    ],
+    "search_mode": "balance",
+    "seed": 1,
+    "backend": "pipeline"
+  }
+}
